@@ -1,0 +1,10 @@
+.env
+deploy/azure/.env.azure
+.streamlit/secrets.toml
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+database/jobs.db
+resumes/*.pdf
+.browser_profiles/

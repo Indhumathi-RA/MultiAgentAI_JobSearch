@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: ai-job-agent-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PUBLIC_SOURCES_ENABLED
+        value: "false"
+      - key: JOB_PROCESSING_ENABLED
+        value: "false"
+      - key: AIA_SUBMISSION_ENABLED
+        value: "false"
+      - key: DB_POOL_SIZE
+        value: "1"
+      - key: DB_MAX_OVERFLOW
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: API_ACCESS_TOKEN
+        sync: false

@@ -1,0 +1,10 @@
+ollama
+pdfplumber
+fastapi
+uvicorn
+apscheduler>=3.10,<4
+sqlalchemy
+psycopg2-binary
+certifi
+httpx
+python-dotenv

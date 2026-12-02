@@ -1,0 +1,43 @@
+name: CI and Render deploy
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run test suite
+        run: python -m unittest discover -s tests -v
+
+  deploy-render:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "Set the RENDER_DEPLOY_HOOK_URL GitHub Actions secret." >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error \
+            --output /dev/null \
+            --write-out 'Render deploy request returned HTTP %{http_code}\n' \
+            --request POST "$RENDER_DEPLOY_HOOK_URL"

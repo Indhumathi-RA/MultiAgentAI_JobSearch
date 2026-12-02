@@ -1,0 +1,16 @@
+ollama
+httpx
+pdfplumber
+pandas
+streamlit
+python-dotenv
+sentence-transformers
+scikit-learn
+fastapi
+uvicorn
+apscheduler>=3.10,<4
+sqlalchemy
+numpy
+psycopg2-binary
+certifi
+playwright>=1.50,<2
