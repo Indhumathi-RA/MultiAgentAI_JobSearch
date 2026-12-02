@@ -40,13 +40,6 @@ The project collects Hong Kong jobs, stores them in PostgreSQL, matches them aga
    streamlit run dashboard/app.py
    ```
 
-## Azure VM deployment
-
-A private-by-default Azure VM deployment is provided in [deploy/azure](deploy/azure/README.md).
-It runs the API, dashboard, PostgreSQL, and Ollama with Docker Compose. The
-dashboard is available through an SSH tunnel; do not expose the API or dashboard
-ports publicly.
-
 ## Render and Streamlit Community Cloud
 
 Deployment scaffolding for a private Streamlit dashboard, Render API, Neon
