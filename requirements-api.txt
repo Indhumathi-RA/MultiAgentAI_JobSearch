@@ -4,6 +4,7 @@ fastapi
 uvicorn
 apscheduler>=3.10,<4
 sqlalchemy
+psycopg[binary]>=3.1,<4
 psycopg2-binary
 certifi
 httpx
