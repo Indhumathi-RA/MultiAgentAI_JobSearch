@@ -47,13 +47,14 @@ It runs the API, dashboard, PostgreSQL, and Ollama with Docker Compose. The
 dashboard is available through an SSH tunnel; do not expose the API or dashboard
 ports publicly.
 
-## Render and Streamlit Community Cloud
+## Free Vercel and Streamlit Community Cloud deployment
 
-Deployment scaffolding for a private Streamlit dashboard, Render API, Neon
-PostgreSQL, and GitHub Actions is documented in
-[deploy/render/README.md](deploy/render/README.md). In this cloud profile,
-Ollama remains local; matching, cover-letter generation, public feeds, and AIA
-Workday submission are disabled on Render.
+Deployment instructions for a Vercel API, Neon PostgreSQL, and public
+read-only Streamlit dashboard are in
+[deploy/vercel/README.md](deploy/vercel/README.md). This profile uses free
+service tiers and does not host Ollama; matching, cover-letter generation,
+public feeds, and AIA Workday submission remain disabled. The previous Render
+setup is documented in [deploy/render/README.md](deploy/render/README.md).
 
 ## Public job feeds
 

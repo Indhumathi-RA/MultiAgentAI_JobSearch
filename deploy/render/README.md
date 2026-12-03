@@ -10,6 +10,9 @@ application tracking, cover letters, and all controls that modify data.
 The Render free web service sleeps after inactivity and has an ephemeral
 filesystem. Neon is the persistent database. Expect cold starts, and do not
 rely on the cloud API for scheduled job collection or matching.
+Render may require payment-card verification before creating a service. For a
+no-card setup, use the Vercel profile in [../vercel/README.md](../vercel/README.md)
+instead.
 
 ## Before deploying
 
