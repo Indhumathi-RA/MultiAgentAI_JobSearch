@@ -59,6 +59,7 @@ AIA_SUBMISSION_ENABLED = _boolean_setting(
     "AIA_SUBMISSION_ENABLED",
     DEFAULT_AIA_SUBMISSION_ENABLED,
 )
+PUBLIC_READ_ONLY = _boolean_setting("PUBLIC_READ_ONLY", False)
 _api_url = urlsplit(API_BASE_URL)
 _api_is_local = _api_url.scheme == "http" and _api_url.hostname in {
     "127.0.0.1",
@@ -148,7 +149,9 @@ def render_cover_letter_editor(
 
 
 st.title("AI Job Agent Dashboard")
-if JOB_PROCESSING_ENABLED:
+if PUBLIC_READ_ONLY:
+    st.caption("Public read-only view: only job listing summaries are shown.")
+elif JOB_PROCESSING_ENABLED:
     st.caption(
         f"Showing profile matches located in {JOB_REGION}. "
         f"Public feeds are {'enabled' if PUBLIC_SOURCES_ENABLED else 'disabled'}. "
@@ -160,43 +163,44 @@ else:
         "Ollama remains local and is not connected to this deployment."
     )
 
-with st.expander("Ingest a job from an authorized source"):
-    with st.form("job-ingest"):
-        source = st.text_input("Source", value="rest")
-        external_id = st.text_input("External job ID (optional)")
-        company = st.text_input("Company")
-        role = st.text_input("Role")
-        location = st.text_input("Location", value=JOB_REGION)
-        job_url = st.text_input("Job URL")
-        description = st.text_area("Job description")
-        submitted = st.form_submit_button("Add job")
+if not PUBLIC_READ_ONLY:
+    with st.expander("Ingest a job from an authorized source"):
+        with st.form("job-ingest"):
+            source = st.text_input("Source", value="rest")
+            external_id = st.text_input("External job ID (optional)")
+            company = st.text_input("Company")
+            role = st.text_input("Role")
+            location = st.text_input("Location", value=JOB_REGION)
+            job_url = st.text_input("Job URL")
+            description = st.text_area("Job description")
+            submitted = st.form_submit_button("Add job")
 
-    if submitted:
-        try:
-            request_api(
-                "/api/jobs",
-                "POST",
-                {
-                    "source": source,
-                    "external_id": external_id or None,
-                    "company": company,
-                    "role": role,
-                    "location": location,
-                    "url": job_url,
-                    "description": description,
-                },
-            )
-        except RuntimeError as error:
-            st.error(str(error))
-        else:
-            if JOB_PROCESSING_ENABLED:
-                st.success("Job accepted for profile matching.")
-            else:
-                st.success(
-                    "Job stored. Matching and cover-letter generation are disabled "
-                    "in this deployment."
+        if submitted:
+            try:
+                request_api(
+                    "/api/jobs",
+                    "POST",
+                    {
+                        "source": source,
+                        "external_id": external_id or None,
+                        "company": company,
+                        "role": role,
+                        "location": location,
+                        "url": job_url,
+                        "description": description,
+                    },
                 )
-            st.rerun()
+            except RuntimeError as error:
+                st.error(str(error))
+            else:
+                if JOB_PROCESSING_ENABLED:
+                    st.success("Job accepted for profile matching.")
+                else:
+                    st.success(
+                        "Job stored. Matching and cover-letter generation are disabled "
+                        "in this deployment."
+                    )
+                st.rerun()
 
 if st.button("Refresh dashboard"):
     st.rerun()
@@ -205,8 +209,27 @@ try:
     jobs = request_api(
         f"/api/jobs?matched_only={str(JOB_PROCESSING_ENABLED).lower()}"
     )
-    approvals = request_api("/api/approvals?status=pending")
-    applications = request_api("/api/applications")
+    if PUBLIC_READ_ONLY:
+        jobs = [
+            {
+                key: job[key]
+                for key in (
+                    "company",
+                    "role",
+                    "location",
+                    "source",
+                    "match_score",
+                    "status",
+                    "url",
+                )
+            }
+            for job in jobs
+        ]
+        approvals = []
+        applications = []
+    else:
+        approvals = request_api("/api/approvals?status=pending")
+        applications = request_api("/api/applications")
 except RuntimeError as error:
     st.error(str(error))
     st.info("Start the API with `python main.py`, then refresh this page.")
@@ -245,14 +268,19 @@ if jobs:
         hide_index=True,
         use_container_width=True,
     )
-    for job in jobs:
-        cover_letter = job["cover_letter"]
-        if cover_letter:
+    if not PUBLIC_READ_ONLY:
+        for job in jobs:
+            cover_letter = job["cover_letter"]
+            if not cover_letter:
+                continue
             title = f'{job["company"]} — {job["role"]}'
             with st.expander(f"Generated cover letter: {title}"):
                 render_cover_letter_editor(job["id"], cover_letter, "matched", 350)
 else:
     st.info("No jobs have been ingested yet. Add one above or POST it to `/api/jobs`.")
+
+if PUBLIC_READ_ONLY:
+    st.stop()
 
 st.subheader("Approval queue")
 if approvals:
