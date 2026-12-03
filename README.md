@@ -1,4 +1,4 @@
-# AI Job Agent — Phase 2
+# Multi AI Job Agent
 
 The project collects Hong Kong jobs, stores them in PostgreSQL, matches them against a resume, generates tailored cover letters, queues matches for human approval, and tracks application progress in a local FastAPI service and Streamlit dashboard.
 
