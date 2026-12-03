@@ -2,8 +2,9 @@
 
 This profile uses Vercel Hobby for the FastAPI API and public, read-only job
 listings, plus Neon Free for PostgreSQL. It does not host Ollama. Job matching,
-cover-letter generation, scheduled feeds, and AIA Workday submission stay
-disabled in the hosted API.
+cover-letter generation, the in-process feed scheduler, and AIA Workday
+submission stay disabled in the hosted API. Optional hourly feed collection
+uses GitHub Actions and writes new listings to Neon.
 
 The public page at `/` queries only job listing summary columns. It does not
 expose descriptions, cover letters, approvals, or application tracking. All
@@ -51,10 +52,48 @@ expose descriptions, cover letters, approvals, or application tracking. All
 ## Limits
 
 - The hosted profile does not run Ollama, job matching, cover-letter
-  generation, scheduled collection, or application submission.
-- The public dashboard is read-only and may be empty until listings are added
-  through an authorized API client.
+  generation, the in-process scheduler, or application submission.
+- The public dashboard is read-only. Listings can be added through an
+  authorized API client or by enabling the optional GitHub Actions workflow.
 - Vercel functions are serverless; database initialization happens on cold
   starts. Neon Free may also scale to zero.
 - Vercel deploys from GitHub when the configured branch updates. The GitHub
   Actions workflow runs tests; it does not store or transmit provider secrets.
+
+## Hourly public-feed collection
+
+Vercel Hobby Cron only supports one run per day, so this project uses GitHub
+Actions for hourly collection. GitHub scheduled runs can be delayed during busy
+periods; they are not an exact real-time guarantee. The collector reads the
+configured public feeds and career boards, filters for Hong Kong listings, and
+writes directly to Neon. Matching and cover-letter generation remain disabled.
+
+1. In GitHub, open **Settings → Secrets and variables → Actions** and add a
+   repository secret named `NEON_DATABASE_URL`. Use the same TLS-enabled Neon
+   PostgreSQL connection string as Vercel. Never paste it into chat or commit
+   it.
+2. Merge the workflow to the repository's default branch. It runs at minute 17
+   of each UTC hour and can also be started manually from the **Actions** tab.
+3. Check the workflow run logs for per-source collection results. New listings
+   appear on the Vercel page because it reads the same Neon database.
+
+Runs use the GitHub Actions minutes available to your account, require the
+secret to be present, and may be delayed by GitHub's scheduler.
+
+## One-time copy of local job listings
+
+To copy local listings into Neon while keeping the local database separate:
+
+1. Add the Neon PostgreSQL connection string to `NEON_DATABASE_URL` in the
+   local, git-ignored `.env` file. Keep `DATABASE_URL` pointed at local
+   PostgreSQL. Do not paste the Neon connection string into chat or commit it.
+2. Preview the local record count with
+   `.venv/bin/python -m scripts.copy_jobs_to_neon`.
+3. Run
+   `.venv/bin/python -m scripts.copy_jobs_to_neon --execute`
+   to copy the listings. Re-running is safe; existing listings are skipped.
+
+The copy includes listing fields only. It excludes resume drafts, cover letters,
+application and approval records, match scores, and processing errors; copied
+jobs have their status reset to `queued`. This is a one-time copy, not ongoing
+synchronization.

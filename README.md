@@ -53,8 +53,10 @@ Deployment instructions for a public read-only Vercel dashboard and Neon
 PostgreSQL are in
 [deploy/vercel/README.md](deploy/vercel/README.md). This profile uses free
 service tiers and does not host Ollama; matching, cover-letter generation,
-public feeds, and AIA Workday submission remain disabled. The previous Render
-setup is documented in [deploy/render/README.md](deploy/render/README.md).
+the Vercel-hosted feed scheduler, and AIA Workday submission remain disabled.
+Optional hourly public-feed collection through GitHub Actions is documented in
+[deploy/vercel/README.md](deploy/vercel/README.md). The previous Render setup is
+documented in [deploy/render/README.md](deploy/render/README.md).
 
 ## Public job feeds
 
