@@ -4,10 +4,16 @@ from database.connection import engine
 from database.models import Application, Approval, Base, Job
 from jobs.locations import extract_location
 
+SCHEMA_INIT_LOCK_ID = 4702111567924253268
+
 
 def initialize_database() -> None:
-    Base.metadata.create_all(engine)
     with engine.begin() as connection:
+        connection.execute(
+            text("SELECT pg_advisory_xact_lock(:lock_id)"),
+            {"lock_id": SCHEMA_INIT_LOCK_ID},
+        )
+        Base.metadata.create_all(connection)
         connection.execute(
             text("ALTER TABLE jobs ADD COLUMN IF NOT EXISTS resume_draft TEXT")
         )
