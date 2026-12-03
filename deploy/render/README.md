@@ -1,23 +1,28 @@
 # Render API, Streamlit dashboard, and Neon database
 
-This deployment keeps the Streamlit dashboard private and stores application
-data in Neon PostgreSQL. Render hosts the API in a Docker container. It does
-not run Ollama: the cloud API has job processing, public feeds, and AIA Workday
-submission disabled. Ollama on your computer is not reachable by the Render
-service.
+This deployment stores data in Neon PostgreSQL and hosts the API on Render.
+It does not run Ollama: job processing, public feeds, and AIA Workday
+submission are disabled. Ollama on your computer is not reachable by Render.
+The Streamlit dashboard can be private or public. Public mode must use
+`PUBLIC_READ_ONLY=true`; it shows job listing summaries only and hides
+application tracking, cover letters, and all controls that modify data.
 
 The Render free web service sleeps after inactivity and has an ephemeral
 filesystem. Neon is the persistent database. Expect cold starts, and do not
 rely on the cloud API for scheduled job collection or matching.
+Render may require payment-card verification before creating a service. For a
+no-card setup, use the Vercel profile in [../vercel/README.md](../vercel/README.md)
+instead.
 
 ## Before deploying
 
-- Create a private GitHub repository for this project. The current workspace
-  does not contain a Git repository; initialize it and push the source before
-  connecting either platform.
+- Keep the GitHub repository private unless you intend to publish the source.
 - Keep the repository private and do not commit `.env`, `.streamlit/secrets.toml`,
   `.browser_profiles`, or `resumes/*.pdf`. The resume is personal data and is
   not required for this dashboard-only cloud profile.
+- Before making the dashboard public, use a fresh, empty Neon database and
+  verify that it contains no private job descriptions or other sensitive data.
+  Public visitors can see every job listing summary stored in that database.
 - Create a Neon project and database. Copy its **pooled** connection string and
   require TLS (`sslmode=require`).
 - Create a random API token locally:
@@ -48,14 +53,18 @@ URL on HTTPS.
 
 ## Deploy the Streamlit dashboard
 
-1. Connect the private GitHub repository to Streamlit Community Cloud and
-   deploy `dashboard/app.py` from the protected `main` branch.
-2. Set the app to private and add only intended viewers.
+1. Connect the GitHub repository to Streamlit Community Cloud and deploy
+   `dashboard/app.py` from the `main` branch.
+2. For a public app, set `PUBLIC_READ_ONLY = true` in the app's secrets before
+   sharing the URL. For a private app, restrict viewers to the intended
+   allow-list; set `PUBLIC_READ_ONLY = false` only when the full dashboard is
+   intended for those viewers.
 3. In the app's **Settings → Secrets**, add the values from
    `.streamlit/secrets.toml.example`, replacing the API URL and token.
 
 The dashboard sends API requests server-side, so the token stays in Streamlit
-secrets. Streamlit Community Cloud supports one private app per account.
+secrets. Public mode does not request approval or application endpoints, and
+does not render job descriptions, cover letters, or application data.
 
 ## CI/CD
 
@@ -70,9 +79,11 @@ the Render deploy job also waits for tests.
 
 ## Cloud-profile limitations
 
-- Jobs can be listed and manually ingested, but remain queued because matching
+- Jobs can be listed and manually ingested in private mode, but remain queued because matching
   and cover-letter generation are disabled. They will not appear in the
   approval queue or create applications automatically.
+- In public read-only mode, only listing summaries are shown; ingestion,
+  approvals, cover-letter editing, and application tracking are unavailable.
 - Public job feeds and AIA Workday browser submission are disabled.
 - For matching and cover-letter generation, run the existing local API and
   Ollama workflow on your computer. The hosted Render API cannot call

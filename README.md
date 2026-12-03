@@ -1,4 +1,4 @@
-# Multi AI Job Agent 
+# Multi AI Job Agent
 
 The project collects Hong Kong jobs, stores them in PostgreSQL, matches them against a resume, generates tailored cover letters, queues matches for human approval, and tracks application progress in a local FastAPI service and Streamlit dashboard.
 
@@ -40,13 +40,21 @@ The project collects Hong Kong jobs, stores them in PostgreSQL, matches them aga
    streamlit run dashboard/app.py
    ```
 
-## Render and Streamlit Community Cloud
+## Azure VM deployment
 
-Deployment scaffolding for a private Streamlit dashboard, Render API, Neon
-PostgreSQL, and GitHub Actions is documented in
-[deploy/render/README.md](deploy/render/README.md). In this cloud profile,
-Ollama remains local; matching, cover-letter generation, public feeds, and AIA
-Workday submission are disabled on Render.
+A private-by-default Azure VM deployment is provided in [deploy/azure](deploy/azure/README.md).
+It runs the API, dashboard, PostgreSQL, and Ollama with Docker Compose. The
+dashboard is available through an SSH tunnel; do not expose the API or dashboard
+ports publicly.
+
+## Free Vercel deployment
+
+Deployment instructions for a public read-only Vercel dashboard and Neon
+PostgreSQL are in
+[deploy/vercel/README.md](deploy/vercel/README.md). This profile uses free
+service tiers and does not host Ollama; matching, cover-letter generation,
+public feeds, and AIA Workday submission remain disabled. The previous Render
+setup is documented in [deploy/render/README.md](deploy/render/README.md).
 
 ## Public job feeds
 
