@@ -480,6 +480,25 @@ class PublicSourcePersistenceTests(unittest.TestCase):
         self.assertEqual(len(stored_jobs), 1)
         self.assertEqual(stored_jobs[0].status, "queued")
 
+    def test_collection_skips_job_processing_when_disabled(self):
+        public_job = PublicJob(
+            external_id="103",
+            company="Example",
+            role="Engineer",
+            description="Build software",
+            url="https://jobicy.com/jobs/103",
+            location="Hong Kong",
+        )
+        with (
+            patch("jobs.public_sources.JOB_PROCESSING_ENABLED", False),
+            patch.dict("jobs.public_sources._FETCHERS", {"jobicy": lambda: [public_job]}),
+            patch("jobs.public_sources.process_pending_jobs") as process_jobs,
+        ):
+            collected = _collect_sources(("jobicy",))
+
+        self.assertEqual(collected, 1)
+        process_jobs.assert_not_called()
+
     def test_configured_rss_and_job_boards_enter_the_same_pipeline(self):
         with (
             patch.dict(

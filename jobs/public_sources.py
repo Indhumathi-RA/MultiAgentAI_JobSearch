@@ -22,11 +22,17 @@ from database.connection import SessionLocal
 from database.models import Job
 from config import JOB_PROCESSING_ENABLED
 from jobs.locations import location_matches_region
-from jobs.worker import process_pending_jobs
 
 logger = logging.getLogger(__name__)
 MAX_RESPONSE_BYTES = 25_000_000
 REQUEST_TIMEOUT_SECONDS = 20
+
+
+def process_pending_jobs() -> int:
+    from jobs.worker import process_pending_jobs as worker
+
+    return worker()
+
 
 _DEFAULT_SOURCE_CONFIGS: dict[str, list[dict[str, str]]] = {
     "WORKDAY_BOARDS": [
