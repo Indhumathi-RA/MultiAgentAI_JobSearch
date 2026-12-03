@@ -1,13 +1,13 @@
-# Vercel API, Streamlit dashboard, and Neon database
+# Vercel public dashboard and Neon database
 
-This profile uses Vercel Hobby for the FastAPI API, Neon Free for PostgreSQL,
-and Streamlit Community Cloud for the public dashboard. It does not host
-Ollama. Job matching, cover-letter generation, scheduled feeds, and AIA
-Workday submission stay disabled in the hosted API.
+This profile uses Vercel Hobby for the FastAPI API and public, read-only job
+listings, plus Neon Free for PostgreSQL. It does not host Ollama. Job matching,
+cover-letter generation, scheduled feeds, and AIA Workday submission stay
+disabled in the hosted API.
 
-The public dashboard must use `PUBLIC_READ_ONLY=true`. It shows job listing
-summaries only and hides ingestion, descriptions, cover letters, approvals,
-and application tracking. The Vercel API remains protected by a bearer token.
+The public page at `/` queries only job listing summary columns. It does not
+expose descriptions, cover letters, approvals, or application tracking. All
+`/api/*` endpoints remain protected by a bearer token.
 
 ## Database and API configuration
 
@@ -44,31 +44,9 @@ and application tracking. The Vercel API remains protected by a bearer token.
    upgrades. The Hobby plan has usage limits; requests pause when free limits
    are reached. If Vercel requests payment-card verification, stop and do not
    add a card.
-6. Deploy and copy the HTTPS project URL. `/health` is public for platform
-   health checks; all `/api/*` routes require
+6. Deploy and copy the HTTPS project URL. The public page is available at `/`;
+   `/health` is public for platform health checks; all `/api/*` routes require
    `Authorization: Bearer <API_ACCESS_TOKEN>`.
-
-## Streamlit dashboard
-
-1. Sign in to Streamlit Community Cloud with the GitHub account that can access
-   the repository, then deploy `dashboard/app.py` from `main`.
-2. Set the app visibility to public and add these values in
-   **App settings → Secrets**, replacing the URL and token:
-
-   ```toml
-   API_BASE_URL = "https://your-vercel-project.vercel.app"
-   API_ACCESS_TOKEN = "same token configured in Vercel"
-   JOB_PROCESSING_ENABLED = false
-   PUBLIC_SOURCES_ENABLED = false
-   AIA_SUBMISSION_ENABLED = false
-   PUBLIC_READ_ONLY = true
-   ```
-
-   The token is used server-side by Streamlit and is not included in the
-   browser page.
-3. Verify the app shows only company, role, location, source, match score,
-   listing status, and the employer's job-posting link. Use only a database
-   whose listing summaries are safe for public viewing.
 
 ## Limits
 
@@ -78,6 +56,5 @@ and application tracking. The Vercel API remains protected by a bearer token.
   through an authorized API client.
 - Vercel functions are serverless; database initialization happens on cold
   starts. Neon Free may also scale to zero.
-- Vercel and Streamlit deploy from GitHub when the configured branch updates.
-  The GitHub Actions workflow runs tests; it does not store or transmit
-  provider secrets.
+- Vercel deploys from GitHub when the configured branch updates. The GitHub
+  Actions workflow runs tests; it does not store or transmit provider secrets.
