@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI
+from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 
@@ -103,6 +104,8 @@ app = FastAPI(
     description="Hong Kong job matching, cover-letter review, approvals, and application tracking.",
     version="2.0.0",
     lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
 )
 app.include_router(router)
 
@@ -163,7 +166,9 @@ def _render_public_jobs_html(jobs: Iterable[Mapping[str, object]]) -> str:
         "table{border-collapse:collapse;width:100%;font-size:.95rem}"
         "th,td{border-bottom:1px solid #d8dee9;padding:.7rem;text-align:left}"
         "th{background:#f4f6f8}a{color:#1457a6}.empty{padding:1rem 0}"
-        "</style></head><body><h1>AI Job Agent — Job Listings</h1>"
+        "</style>"
+        '<script defer src="/_vercel/insights/script.js"></script>'
+        "</head><body><h1>AI Job Agent — Job Listings</h1>"
         "<p>Public, read-only job listing summaries.</p>"
         f"{table_content}</body></html>"
     )
@@ -183,6 +188,34 @@ def public_job_listings() -> HTMLResponse:
     with SessionLocal() as session:
         jobs = session.execute(statement).mappings().all()
     return HTMLResponse(_render_public_jobs_html(jobs))
+
+
+@app.get("/docs", include_in_schema=False)
+def custom_swagger_ui_html() -> HTMLResponse:
+    swagger_html = get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title=f"{app.title} - Swagger UI",
+    )
+    # Inject Vercel Analytics script before closing head tag
+    swagger_html_with_analytics = swagger_html.body.decode().replace(
+        "</head>",
+        '<script defer src="/_vercel/insights/script.js"></script></head>',
+    )
+    return HTMLResponse(content=swagger_html_with_analytics)
+
+
+@app.get("/redoc", include_in_schema=False)
+def custom_redoc_html() -> HTMLResponse:
+    redoc_html = get_redoc_html(
+        openapi_url=app.openapi_url,
+        title=f"{app.title} - ReDoc",
+    )
+    # Inject Vercel Analytics script before closing head tag
+    redoc_html_with_analytics = redoc_html.body.decode().replace(
+        "</head>",
+        '<script defer src="/_vercel/insights/script.js"></script></head>',
+    )
+    return HTMLResponse(content=redoc_html_with_analytics)
 
 
 @app.get("/health")
