@@ -2,8 +2,8 @@
 
 This profile uses Vercel Hobby for the FastAPI API and public, read-only job
 listings, plus Neon Free for PostgreSQL. It does not host Ollama. Job matching,
-cover-letter generation, the in-process feed scheduler, and AIA Workday
-submission stay disabled in the hosted API. Optional hourly feed collection
+cover-letter generation and the in-process feed scheduler stay disabled in
+the hosted API. Application submission is always manual. Optional hourly feed collection
 uses GitHub Actions and writes new listings to Neon.
 
 The public page at `/` queries only job listing summary columns. It does not
@@ -38,7 +38,8 @@ expose descriptions, cover letters, approvals, or application tracking. All
    API_ACCESS_TOKEN=<generated token>
    JOB_PROCESSING_ENABLED=false
    PUBLIC_SOURCES_ENABLED=false
-   AIA_SUBMISSION_ENABLED=false
+   PUBLIC_READ_ONLY=true
+   HIDE_JOB_TABLE_COLUMNS=true
    ```
 
    Keep the default Hobby function region. Do not enable paid add-ons or
@@ -52,7 +53,7 @@ expose descriptions, cover letters, approvals, or application tracking. All
 ## Limits
 
 - The hosted profile does not run Ollama, job matching, cover-letter
-  generation, the in-process scheduler, or application submission.
+  generation, or the in-process scheduler. Applications are submitted manually.
 - The public dashboard is read-only. Listings can be added through an
   authorized API client or by enabling the optional GitHub Actions workflow.
 - Vercel functions are serverless; database initialization happens on cold

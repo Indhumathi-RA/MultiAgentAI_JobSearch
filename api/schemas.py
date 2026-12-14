@@ -32,15 +32,12 @@ class JobRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    source: str
     external_id: str | None
     company: str
     role: str
     location: str | None
     description: str
     url: str
-    status: str
-    match_score: float | None
     resume_draft: str | None
     cover_letter: str | None
     created_at: datetime
