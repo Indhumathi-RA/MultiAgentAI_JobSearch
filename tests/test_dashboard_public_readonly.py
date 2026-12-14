@@ -51,7 +51,7 @@ class PublicDashboardTests(unittest.TestCase):
         self.assertEqual([section.value for section in app.subheader], ["Matched jobs"])
         self.assertEqual(
             list(app.dataframe[0].value.columns),
-            ["Company", "Role", "Location", "Source", "Match score", "Status", "URL"],
+            ["Company", "Role", "Location", "URL"],
         )
 
 
