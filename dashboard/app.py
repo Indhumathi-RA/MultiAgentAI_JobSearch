@@ -16,7 +16,6 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from config import (
-    AIA_SUBMISSION_ENABLED as DEFAULT_AIA_SUBMISSION_ENABLED,
     API_BASE_URL as DEFAULT_API_BASE_URL,
     JOB_PROCESSING_ENABLED as DEFAULT_JOB_PROCESSING_ENABLED,
     JOB_REGION,
@@ -55,11 +54,8 @@ PUBLIC_SOURCES_ENABLED = _boolean_setting(
     "PUBLIC_SOURCES_ENABLED",
     DEFAULT_PUBLIC_SOURCES_ENABLED,
 )
-AIA_SUBMISSION_ENABLED = _boolean_setting(
-    "AIA_SUBMISSION_ENABLED",
-    DEFAULT_AIA_SUBMISSION_ENABLED,
-)
 PUBLIC_READ_ONLY = _boolean_setting("PUBLIC_READ_ONLY", False)
+HIDE_JOB_TABLE_COLUMNS = _boolean_setting("HIDE_JOB_TABLE_COLUMNS", False)
 _api_url = urlsplit(API_BASE_URL)
 _api_is_local = _api_url.scheme == "http" and _api_url.hostname in {
     "127.0.0.1",
@@ -209,7 +205,7 @@ try:
     jobs = request_api(
         f"/api/jobs?matched_only={str(JOB_PROCESSING_ENABLED).lower()}"
     )
-    if PUBLIC_READ_ONLY:
+    if HIDE_JOB_TABLE_COLUMNS:
         jobs = [
             {
                 key: job[key]
@@ -217,19 +213,13 @@ try:
                     "company",
                     "role",
                     "location",
-                    "source",
-                    "match_score",
-                    "status",
                     "url",
                 )
             }
             for job in jobs
         ]
-        approvals = []
-        applications = []
-    else:
-        approvals = request_api("/api/approvals?status=pending")
-        applications = request_api("/api/applications")
+    approvals = request_api("/api/approvals?status=pending")
+    applications = request_api("/api/applications")
 except RuntimeError as error:
     st.error(str(error))
     st.info("Start the API with `python main.py`, then refresh this page.")
@@ -237,26 +227,37 @@ except RuntimeError as error:
 
 st.subheader("Matched jobs" if JOB_PROCESSING_ENABLED else "Jobs")
 if jobs:
-    jobs_df = pd.DataFrame(
-        [
-            {
-                "Company": job["company"],
-                "Role": job["role"],
-                "Location": job["location"],
-                "Source": {
-                    "arbeitnow": "Arbeitnow",
-                    "jobicy": "Jobicy",
-                    "remoteok": "Remote OK",
-                }.get(job["source"], job["source"]),
-                "Match score": (
-                    f'{job["match_score"]:.1%}' if job["match_score"] is not None else "Pending"
-                ),
-                "Status": job["status"],
-                "URL": job["url"],
-            }
-            for job in jobs
-        ]
-    )
+    job_rows = []
+    for job in jobs:
+        row = {
+            "Company": job["company"],
+            "Role": job["role"],
+            "Location": job["location"],
+        }
+        if not HIDE_JOB_TABLE_COLUMNS:
+            row.update(
+                {
+                    "Source": {
+                        "arbeitnow": "Arbeitnow",
+                        "jobicy": "Jobicy",
+                        "remoteok": "Remote OK",
+                    }.get(job.get("source"), job.get("source")),
+                    "Match score": (
+                        f'{job.get("match_score"):.1%}'
+                        if job.get("match_score") is not None
+                        else "Pending"
+                    ),
+                    "Status": job.get("status"),
+                }
+            )
+        row["URL"] = job["url"]
+        job_rows.append(row)
+
+    columns = ["Company", "Role", "Location"]
+    if not HIDE_JOB_TABLE_COLUMNS:
+        columns.extend(["Source", "Match score", "Status"])
+    columns.append("URL")
+    jobs_df = pd.DataFrame(job_rows, columns=columns)
     st.dataframe(
         jobs_df,
         column_config={
@@ -286,10 +287,11 @@ st.subheader("Approval queue")
 if approvals:
     for approval in approvals:
         job = approval["job"]
-        score = job["match_score"]
+        score = job.get("match_score")
+        match_display = f'{score:.1%}' if score is not None else "N/A"
         first_column, approve_column, reject_column = st.columns([6, 1, 1])
         first_column.write(
-            f'**{job["company"]} — {job["role"]}** · Match: {score:.1%} · {job["url"]}'
+            f'**{job["company"]} — {job["role"]}** · Match: {match_display} · {job["url"]}'
         )
         if job["cover_letter"]:
             with first_column.expander("Review generated cover letter"):
@@ -355,10 +357,9 @@ if applications:
                 st.write(f'**Company:** {job["company"]}')
                 st.write(f'**Role:** {job["role"]}')
                 st.write(f'**Location:** {job["location"] or "Not specified"}')
-                match_score = (
-                    f'{job["match_score"]:.1%}' if job["match_score"] is not None else "N/A"
-                )
-                st.write(f"**Match score:** {match_score}")
+                match_score = job.get("match_score")
+                match_display = f'{match_score:.1%}' if match_score is not None else "N/A"
+                st.write(f"**Match score:** {match_display}")
                 with st.expander("Review job description"):
                     st.write(job["description"])
                 if job["cover_letter"]:
@@ -387,50 +388,12 @@ if applications:
                 else:
                     st.error(f"Configured resume not found: {RESUME_PATH}")
 
-                if job["source"] == "workday:aia-external":
-                    if not AIA_SUBMISSION_ENABLED:
-                        st.info(
-                            "AIA Workday automation is disabled in this deployment. "
-                            "Submit the application manually."
-                        )
-                    else:
-                        st.info(
-                            "AIA Workday only: after you confirm, the local browser will "
-                            "submit the resume and cover letter. Required unanswered fields "
-                            "or human verification stop the process."
-                        )
-                        st.code(
-                            "python -m agents.aia_workday_application --login",
-                            language="bash",
-                        )
-                        reviewed = st.checkbox(
-                            "I reviewed the job, resume, and cover letter and authorize "
-                            "submission to AIA Workday.",
-                            key=f'final-review-confirm-{application["id"]}',
-                        )
-                        if st.button(
-                            "Confirm and submit to AIA Workday",
-                            disabled=(
-                                not reviewed
-                                or not job["cover_letter"]
-                                or not RESUME_PATH.is_file()
-                            ),
-                            key=f'final-submit-{application["id"]}',
-                        ):
-                            try:
-                                request_api(
-                                    f'/api/applications/{application["id"]}/submit',
-                                    "POST",
-                                    {},
-                                    timeout=240,
-                                )
-                            except RuntimeError as error:
-                                st.error(str(error))
-                            else:
-                                st.success(
-                                    "AIA Workday confirmed the application submission."
-                                )
-                                st.rerun()
+                if job.get("source") == "workday:aia-external":
+                    st.info(
+                        "Automatic AIA Workday submission has been removed. Apply "
+                        "directly on Workday using the job link above, then update the "
+                        "application stage to Applied after Workday confirms submission."
+                    )
                 else:
                     st.info(
                         "Automated submission is not configured for this job source. "
