@@ -55,7 +55,7 @@ PUBLIC_SOURCES_ENABLED = _boolean_setting(
     DEFAULT_PUBLIC_SOURCES_ENABLED,
 )
 PUBLIC_READ_ONLY = _boolean_setting("PUBLIC_READ_ONLY", False)
-HIDE_JOB_TABLE_COLUMNS = _boolean_setting("HIDE_JOB_TABLE_COLUMNS", False)
+HIDE_JOB_TABLE_COLUMNS = _boolean_setting("HIDE_JOB_TABLE_COLUMNS", PUBLIC_READ_ONLY)
 _api_url = urlsplit(API_BASE_URL)
 _api_is_local = _api_url.scheme == "http" and _api_url.hostname in {
     "127.0.0.1",
@@ -218,8 +218,12 @@ try:
             }
             for job in jobs
         ]
-    approvals = request_api("/api/approvals?status=pending")
-    applications = request_api("/api/applications")
+    if PUBLIC_READ_ONLY:
+        approvals = []
+        applications = []
+    else:
+        approvals = request_api("/api/approvals?status=pending")
+        applications = request_api("/api/applications")
 except RuntimeError as error:
     st.error(str(error))
     st.info("Start the API with `python main.py`, then refresh this page.")
