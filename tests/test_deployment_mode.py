@@ -26,14 +26,12 @@ class DeploymentModeTests(unittest.TestCase):
 
         self.assertEqual(background_tasks.tasks, [])
 
-    def test_aia_submission_is_rejected_when_disabled(self):
-        session = Mock()
-        with patch("api.routes.AIA_SUBMISSION_ENABLED", False):
-            with self.assertRaises(HTTPException) as error:
-                submit_application(1, session)
+    def test_automated_aia_submission_is_permanently_removed(self):
+        with self.assertRaises(HTTPException) as error:
+            submit_application(1)
 
-        self.assertEqual(error.exception.status_code, 503)
-        session.scalar.assert_not_called()
+        self.assertEqual(error.exception.status_code, 410)
+        self.assertIn("Submit directly on Workday", error.exception.detail)
 
 
 if __name__ == "__main__":

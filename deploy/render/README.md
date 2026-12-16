@@ -1,8 +1,8 @@
 # Render API, Streamlit dashboard, and Neon database
 
 This deployment stores data in Neon PostgreSQL and hosts the API on Render.
-It does not run Ollama: job processing, public feeds, and AIA Workday
-submission are disabled. Ollama on your computer is not reachable by Render.
+It does not run Ollama: job processing and public feeds are disabled.
+Applications are submitted manually. Ollama on your computer is not reachable by Render.
 The Streamlit dashboard can be private or public. Public mode must use
 `PUBLIC_READ_ONLY=true`; it shows job listing summaries only and hides
 application tracking, cover letters, and all controls that modify data.
@@ -84,7 +84,7 @@ the Render deploy job also waits for tests.
   approval queue or create applications automatically.
 - In public read-only mode, only listing summaries are shown; ingestion,
   approvals, cover-letter editing, and application tracking are unavailable.
-- Public job feeds and AIA Workday browser submission are disabled.
+- Public job feeds are disabled; all applications are submitted manually.
 - For matching and cover-letter generation, run the existing local API and
   Ollama workflow on your computer. The hosted Render API cannot call
   `localhost` on your computer.

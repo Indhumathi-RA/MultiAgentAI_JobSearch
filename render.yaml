@@ -14,8 +14,6 @@ services:
         value: "false"
       - key: JOB_PROCESSING_ENABLED
         value: "false"
-      - key: AIA_SUBMISSION_ENABLED
-        value: "false"
       - key: DB_POOL_SIZE
         value: "1"
       - key: DB_MAX_OVERFLOW

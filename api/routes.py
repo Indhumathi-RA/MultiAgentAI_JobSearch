@@ -1,16 +1,11 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from agents.tracker_agent import TrackerAgent
-from agents.aia_workday_application import (
-    AiaWorkdayApplicationAgent,
-    ManualActionRequired,
-    SubmissionOutcomeUnknown,
-)
 from api.dependencies import get_session
 from api.schemas import (
     ApplicationRead,
@@ -20,13 +15,21 @@ from api.schemas import (
     JobCreate,
     JobRead,
 )
-from config import AIA_SUBMISSION_ENABLED, JOB_PROCESSING_ENABLED, JOB_REGION, MATCH_THRESHOLD
+from config import JOB_PROCESSING_ENABLED, JOB_REGION, MATCH_THRESHOLD
 from database.models import Application, Approval, Job
 from jobs.locations import extract_location, location_matches_region, region_filter
 from jobs.worker import process_pending_jobs
 from api.security import require_api_token
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_api_token)])
+
+
+def _application_lock_statement(application_id: int) -> Select[tuple[Application]]:
+    return (
+        select(Application)
+        .where(Application.id == application_id)
+        .with_for_update()
+    )
 
 
 @router.post("/jobs", response_model=JobRead, status_code=status.HTTP_202_ACCEPTED)
@@ -217,27 +220,13 @@ def update_application(
     session: Session = Depends(get_session),
 ) -> Application:
     application = session.scalar(
-        select(Application)
-        .options(joinedload(Application.job))
-        .where(Application.id == application_id)
-        .with_for_update()
+        _application_lock_statement(application_id)
     )
     if application is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Application not found.",
         )
-    if (
-        application.job is not None
-        and application.job.source == "workday:aia-external"
-        and application.status in {"awaiting_final_review", "submitting"}
-        and payload.status == "applied"
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Use the explicit AIA Workday submission confirmation before marking applied.",
-        )
-
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     application.status = payload.status
     application.notes = payload.notes
@@ -252,89 +241,13 @@ def update_application(
 
 @router.post(
     "/applications/{application_id}/submit",
-    response_model=ApplicationRead,
+    status_code=status.HTTP_410_GONE,
 )
-def submit_application(
-    application_id: int,
-    session: Session = Depends(get_session),
-) -> Application:
-    if not AIA_SUBMISSION_ENABLED:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="AIA Workday submission is disabled in this deployment.",
-        )
-
-    application = session.scalar(
-        select(Application)
-        .options(joinedload(Application.job))
-        .where(Application.id == application_id)
-        .with_for_update()
+def submit_application(application_id: int) -> None:
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail=(
+            "Automated AIA Workday submission has been removed. Submit directly "
+            "on Workday and update the application status after confirmation."
+        ),
     )
-    if application is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Application not found.",
-        )
-    if application.status != "awaiting_final_review":
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Application is {application.status}, not awaiting final review.",
-        )
-    if (
-        application.job is None
-        or application.job.source != "workday:aia-external"
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Automated submission is currently supported only for AIA Workday jobs.",
-        )
-
-    application.status = "submitting"
-    application.submission_message = None
-    application.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-    session.commit()
-
-    try:
-        AiaWorkdayApplicationAgent().submit(
-            job_url=application.job.url,
-            cover_letter=application.job.cover_letter or "",
-        )
-    except ManualActionRequired as error:
-        application.status = "awaiting_final_review"
-        application.submission_message = str(error)
-        application.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-        session.commit()
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=str(error),
-        ) from error
-    except SubmissionOutcomeUnknown as error:
-        application.status = "submission_status_unknown"
-        application.submission_message = str(error)
-        application.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-        session.commit()
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=(
-                f"{error} Verify the application on AIA Workday before retrying; "
-                "the system will not resubmit automatically."
-            ),
-        ) from error
-    except RuntimeError as error:
-        application.status = "awaiting_final_review"
-        application.submission_message = str(error)
-        application.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-        session.commit()
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(error),
-        ) from error
-
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    application.status = "applied"
-    application.applied_at = now
-    application.updated_at = now
-    application.submission_message = "AIA Workday confirmed the application submission."
-    session.commit()
-    session.refresh(application)
-    return application

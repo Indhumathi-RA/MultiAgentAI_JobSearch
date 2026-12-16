@@ -96,6 +96,6 @@ PostgreSQL and Ollama data are stored in named Docker volumes. Back up the
 database and VM regularly. `docker compose down -v` deletes the persistent
 database and model volumes; do not use `-v` for routine restarts.
 
-The AIA Workday browser submission flow launches a visible browser and therefore
-is not available in this headless VM setup. Review and track applications in
-the dashboard, but submit Workday applications from a supported local browser.
+Automated browser submission has been removed. Submit applications directly on
+the employer's website, then update the application status in the dashboard
+after confirmation.

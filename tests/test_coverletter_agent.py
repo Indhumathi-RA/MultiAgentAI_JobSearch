@@ -5,6 +5,7 @@ from agents.coverletter_agent import (
     CoverLetterAgent,
     CoverLetterGenerationError,
     _matched_skills,
+    _validate_cover_letter,
 )
 from agents.coverletter_review_agent import CoverLetterReview
 
@@ -156,6 +157,23 @@ class CoverLetterAgentTests(unittest.TestCase):
         self.assertEqual(chat.call_count, 2)
         self.assertIn("Tech Solutions", chat.call_args.kwargs["messages"][1]["content"])
         review.assert_called_once()
+
+    def test_domain_terms_after_in_are_not_mistaken_for_invented_employers(self):
+        letter = VALID_LETTER.replace(
+            "The opportunity to contribute",
+            "I am interested in Net Interest Income analysis. "
+            "The opportunity to contribute",
+        )
+
+        validation_error = _validate_cover_letter(
+            letter,
+            "Example Co",
+            "Data Engineer",
+            self.resume_text,
+            self.job_description,
+        )
+
+        self.assertIsNone(validation_error)
 
     def test_retries_garbled_prompt_text_instead_of_accepting_it(self):
         chat_patch, review_patch = self.create_agent_with_responses(

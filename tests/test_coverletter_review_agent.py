@@ -91,6 +91,41 @@ class CoverLetterReviewAgentTests(unittest.TestCase):
             ("I led a team of 5 engineers.",),
         )
 
+    def test_ignores_missing_responsibilities_not_supported_by_resume(self):
+        response_body = {
+            "score": 92,
+            "missing_skills": [],
+            "missing_responsibilities": [
+                "forecasting monthly net interest income",
+                "building SQL data pipelines",
+            ],
+            "unsupported_claims": [],
+            "ats_keyword_coverage": {"covered": [], "missing": []},
+        }
+        with patch(
+            "agents.coverletter_review_agent.chat",
+            return_value={"message": {"content": json.dumps(response_body)}},
+        ):
+            review = CoverLetterReviewAgent().review(
+                job_description=(
+                    "Forecast monthly net interest income and build SQL data pipelines."
+                ),
+                cover_letter="I have experience with structured datasets.",
+                resume_text="Built and maintained SQL data pipelines.",
+                company="Example Co",
+                role="Data Engineer",
+                matched_skills=["SQL"],
+                relevant_experience="Built and maintained SQL data pipelines.",
+                responsibilities=(
+                    "Forecast monthly net interest income and build SQL data pipelines."
+                ),
+            )
+
+        self.assertEqual(
+            review.missing_responsibilities,
+            ("building SQL data pipelines",),
+        )
+
     def test_rejects_invalid_json(self):
         with (
             patch(

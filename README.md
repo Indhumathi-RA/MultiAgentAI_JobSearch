@@ -19,13 +19,7 @@ The project collects Hong Kong jobs, stores them in PostgreSQL, matches them aga
    ollama list
    ```
 
-5. Install Chromium for the local AIA Workday application flow:
-
-   ```bash
-   python -m playwright install chromium
-   ```
-
-6. Initialize the PostgreSQL schema and start the API:
+5. Initialize the PostgreSQL schema and start the API:
 
    ```bash
    python init_db.py
@@ -33,7 +27,7 @@ The project collects Hong Kong jobs, stores them in PostgreSQL, matches them aga
    ```
 
    The API binds to localhost on port 8000. Open `http://127.0.0.1:8000/docs` for the interactive REST API.
-7. In another terminal, start the dashboard:
+6. In another terminal, start the dashboard:
 
    ```bash
    source .venv/bin/activate
@@ -53,7 +47,7 @@ Deployment instructions for a public read-only Vercel dashboard and Neon
 PostgreSQL are in
 [deploy/vercel/README.md](deploy/vercel/README.md). This profile uses free
 service tiers and does not host Ollama; matching, cover-letter generation,
-the Vercel-hosted feed scheduler, and AIA Workday submission remain disabled.
+the Vercel-hosted feed scheduler, and application processing remain disabled.
 Optional hourly public-feed collection through GitHub Actions is documented in
 [deploy/vercel/README.md](deploy/vercel/README.md). The previous Render setup is
 documented in [deploy/render/README.md](deploy/render/README.md).
@@ -100,18 +94,10 @@ Submit job listings with `POST /api/jobs` (or use the dashboard form):
 }
 ```
 
-New jobs are matched in a background task and retried by the scheduler if processing fails. Jobs above `MATCH_THRESHOLD` receive a tailored, formal cover letter from the local Ollama model and enter the human approval queue. A self-review checks matched skills, job responsibilities, factual support, and ATS keyword coverage; drafts scoring below 90% are regenerated up to five total attempts. Review the generated letter and job details before approving. For AIA Workday jobs, approval creates a final-review record; a separate dashboard confirmation is required before browser submission. Other sources remain manual.
+New jobs are matched in a background task and retried by the scheduler if processing fails. Jobs above `MATCH_THRESHOLD` receive a tailored, formal cover letter from the local Ollama model and enter the human approval queue. A self-review checks matched skills, job responsibilities, factual support, and ATS keyword coverage; drafts scoring below 90% are regenerated up to five total attempts. Review the generated letter and job details before approving. Applications are submitted manually on the employer's website; update the application status only after submission is confirmed.
 
 Generated cover letters can be edited and saved from the dashboard before approval or final submission. The API also supports `PATCH /api/jobs/{job_id}/cover-letter` with `{"cover_letter": "Revised letter text"}`. Blank letters and edits after submission are rejected.
 
-Before submitting to AIA Workday, create a local signed-in browser profile:
-
-```bash
-python -m agents.aia_workday_application --login
-```
-
-Sign in to your AIA Workday account in the opened browser, then close it. The profile is stored locally in `.browser_profiles/` and is excluded from version control; passwords are not stored by the application. After reviewing the job description, resume, and cover letter in the dashboard, select the explicit confirmation to submit. Automation is limited to the AIA Workday portal. It stops for missing required answers, unsupported steps, sign-in, or human verification, and never guesses or bypasses those requirements. If Workday does not display a submission confirmation, the application is marked for manual verification and will not be retried automatically. If the API is interrupted during submission, mark the stuck submission outcome as unknown and verify it directly in Workday before changing its tracking status.
-
-For other job sources, submit the application yourself and update its status and notes in the dashboard. The tracking stages include `awaiting_final_review`, `approved_for_manual_submission`, `applied`, `interview`, `offer`, `rejected`, and `withdrawn`. The REST API exposes status updates through `PATCH /api/applications/{application_id}` with a `status` and optional `notes`; moving a record to `applied` records its application date.
+Submit each application yourself on the employer's website and update its status and notes in the dashboard. The tracking stages include `awaiting_final_review`, `approved_for_manual_submission`, `applied`, `interview`, `offer`, `rejected`, and `withdrawn`. The REST API exposes status updates through `PATCH /api/applications/{application_id}` with a `status` and optional `notes`; moving a record to `applied` records its application date.
 
 The app also accepts jobs through its REST API. Use a provider-authorized integration for any additional source. The API is intended for local use and binds to `127.0.0.1`.

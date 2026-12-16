@@ -13,4 +13,3 @@ sqlalchemy
 numpy
 psycopg2-binary
 certifi
-playwright>=1.50,<2

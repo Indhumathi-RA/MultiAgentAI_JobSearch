@@ -110,8 +110,6 @@ app.include_router(router)
 def _render_public_jobs_html(jobs: Iterable[Mapping[str, object]]) -> str:
     rows = []
     for job in jobs:
-        score = job["match_score"]
-        score_text = f"{float(score):.0%}" if score is not None else "Pending"
         url = str(job["url"])
         try:
             parsed_url = urlsplit(url)
@@ -136,9 +134,6 @@ def _render_public_jobs_html(jobs: Iterable[Mapping[str, object]]) -> str:
             f"<td>{escape(str(job['company']))}</td>"
             f"<td>{escape(str(job['role']))}</td>"
             f"<td>{escape(str(job['location'] or 'Not specified'))}</td>"
-            f"<td>{escape(str(job['source']))}</td>"
-            f"<td>{escape(score_text)}</td>"
-            f"<td>{escape(str(job['status']))}</td>"
             f"<td>{listing_link}</td>"
             "</tr>"
         )
@@ -148,8 +143,7 @@ def _render_public_jobs_html(jobs: Iterable[Mapping[str, object]]) -> str:
     else:
         table_content = (
             "<table><thead><tr>"
-            "<th>Company</th><th>Role</th><th>Location</th><th>Source</th>"
-            "<th>Match</th><th>Status</th><th>Posting</th>"
+            "<th>Company</th><th>Role</th><th>Location</th><th>Posting</th>"
             f"</tr></thead><tbody>{''.join(rows)}</tbody></table>"
         )
 
@@ -175,9 +169,6 @@ def public_job_listings() -> HTMLResponse:
         Job.company,
         Job.role,
         Job.location,
-        Job.source,
-        Job.match_score,
-        Job.status,
         Job.url,
     ).order_by(Job.created_at.desc())
     with SessionLocal() as session:

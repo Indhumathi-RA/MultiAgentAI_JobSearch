@@ -317,7 +317,14 @@ Review data:
         missing_responsibilities = tuple(
             item
             for item in missing_responsibilities
-            if not _supported_missing_item(item, cover_letter, responsibility=True)
+            if (
+                _supported_missing_item(item, resume_text, responsibility=True)
+                and not _supported_missing_item(
+                    item,
+                    cover_letter,
+                    responsibility=True,
+                )
+            )
         )
         unsupported_claims = tuple(
             claim

@@ -27,7 +27,10 @@ class PublicJobDashboardTests(unittest.TestCase):
         self.assertNotIn("<script>", html)
         self.assertNotIn("Private description", html)
         self.assertNotIn("Private cover letter", html)
-        self.assertIn("80%", html)
+        self.assertNotIn("80%", html)
+        self.assertNotIn("Source", html)
+        self.assertNotIn("Match", html)
+        self.assertNotIn("Status", html)
 
     def test_public_page_rejects_non_http_job_links(self):
         html = _render_public_jobs_html(
@@ -63,9 +66,6 @@ class PublicJobDashboardTests(unittest.TestCase):
                 "company",
                 "role",
                 "location",
-                "source",
-                "match_score",
-                "status",
                 "url",
             ],
         )
