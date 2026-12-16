@@ -198,6 +198,8 @@ class CoverLetterReviewAgent:
         matched_skills: list[str],
         relevant_experience: str,
         responsibilities: str,
+        job_sections: dict[str, str] | None = None,
+        resume_sections: dict[str, str] | None = None,
     ) -> CoverLetterReview:
         review_data = json.dumps(
             {
@@ -209,17 +211,22 @@ class CoverLetterReviewAgent:
                 "matched_skills": matched_skills,
                 "relevant_experience": relevant_experience,
                 "responsibilities": responsibilities,
+                "job_sections": job_sections or {},
+                "resume_sections": resume_sections or {},
             },
             ensure_ascii=False,
         )
         review_prompt = f"""        Review the cover letter against the supplied job and resume data. Evaluate content meaning, not
         exact wording. Treat close paraphrases, plural forms, and normal verb tense changes as covered.
 
+        job_sections and resume_sections provide structured breakdowns of the job description and resume.
+
 Check:
 1. Missing matched skills from the supplied matched_skills list.
-2. Missing material job responsibilities.
-3. Unsupported claims, including employers, projects, achievements, dates, and metrics.
-4. ATS coverage of the supplied matched skills and specific technical or domain keywords.
+2. Missing material job responsibilities from the responsibilities section.
+3. Missing REQUIRED SKILLS from job_sections.required_skills — every required skill the candidate has (per matched_skills) must appear in the letter.
+4. Unsupported claims, including employers, projects, achievements, dates, and metrics.
+5. ATS coverage of the supplied matched skills and specific technical or domain keywords.
 
         The exact target company and target role are expected in the letter and are never unsupported
         claims. Verify candidate facts against the full resume as well as the excerpts; a fact explicitly
@@ -238,6 +245,8 @@ Check:
         against the entire resume, accepting direct evidence and clear paraphrases. Do not mark an
         experience statement unsupported merely because the letter uses first person or different wording.
         Ensure the score and all lists agree with the evidence and with each other.
+        When checking required skills from job_sections.required_skills, verify each one appears in the
+        cover letter text. When checking resume facts, verify against both resume_text and resume_sections.
 
         Score the draft from 0 to 100 using four equally weighted areas: matched-skill coverage,
         responsibility coverage, factual support from the resume, and ATS keyword coverage. A fully

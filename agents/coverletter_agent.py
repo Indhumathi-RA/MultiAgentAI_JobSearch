@@ -117,6 +117,73 @@ def _tokens(text: str) -> set[str]:
     return tokens
 
 
+def _split_resume_sections(resume_text: str) -> dict[str, str]:
+    """Split resume into logical sections for targeted experience extraction."""
+    sections: dict[str, list[str]] = {
+        "summary": [],
+        "experience": [],
+        "skills": [],
+        "education": [],
+        "projects": [],
+        "other": [],
+    }
+    current = "other"
+    section_headers = {
+        re.compile(r"(?i)\b(profile|summary|objective|about me)\b"): "summary",
+        re.compile(r"(?i)\b(experience|work history|employment|career)\b"): "experience",
+        re.compile(r"(?i)\b(skills|technical skills|competencies|technologies)\b"): "skills",
+        re.compile(r"(?i)\b(education|academic|qualifications)\b"): "education",
+        re.compile(r"(?i)\b(projects|key projects|personal projects)\b"): "projects",
+    }
+    for line in resume_text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        matched = False
+        for pattern, section in section_headers.items():
+            if pattern.search(stripped) and len(stripped) < 60:
+                current = section
+                matched = True
+                break
+        if not matched:
+            sections[current].append(stripped)
+    return {k: "\n".join(v).strip() for k, v in sections.items() if v}
+
+
+def _extract_job_sections(job_description: str) -> dict[str, str]:
+    """Split job description into required skills, responsibilities, qualifications."""
+    sections: dict[str, list[str]] = {
+        "required_skills": [],
+        "preferred_skills": [],
+        "responsibilities": [],
+        "qualifications": [],
+        "other": [],
+    }
+    current = "other"
+    section_headers = {
+        re.compile(r"(?i)\b(required skills|must have|requirements|key requirements|essential skills)\b"): "required_skills",
+        re.compile(r"(?i)\b(preferred skills|nice to have|bonus|plus|desired)\b"): "preferred_skills",
+        re.compile(r"(?i)\b(responsibilities|duties|what you will do|key responsibilities)\b"): "responsibilities",
+        re.compile(r"(?i)\b(qualifications|education|degree|certification)\b"): "qualifications",
+    }
+    for line in job_description.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        matched = False
+        for pattern, section in section_headers.items():
+            if pattern.search(stripped) and len(stripped) < 70:
+                current = section
+                matched = True
+                break
+        if not matched:
+            if re.match(r"^([•\-•*]\s+|[\(\[]?\d+[.)]\s+|[a-z].*(?:develop|build|design|manage|lead|create|implement|support|maintain|collaborate))", stripped):
+                sections["responsibilities"].append(stripped)
+            else:
+                sections[current].append(stripped)
+    return {k: "\n".join(v).strip() for k, v in sections.items() if v}
+
+
 def _first_body_paragraph(cover_letter: str) -> str:
     lines = cover_letter.strip().splitlines()
     while lines and (
@@ -141,6 +208,7 @@ def _validate_cover_letter(
     role: str,
     resume_text: str,
     job_description: str,
+    job_sections: dict[str, str] | None = None,
 ) -> str | None:
     lowered = cover_letter.casefold()
     if any(marker in lowered for marker in RECRUITER_VOICE_MARKERS):
@@ -198,6 +266,14 @@ def _validate_cover_letter(
     shared_profile_terms = resume_terms & job_terms
     if shared_profile_terms and not shared_profile_terms & _tokens(cover_letter):
         return "the draft does not connect resume experience to the job description"
+
+    if job_sections:
+        required_skills_text = job_sections.get("required_skills", "")
+        required_skill_tokens = _tokens(required_skills_text) - PROFILE_STOPWORDS
+        if required_skill_tokens:
+            missing_required = required_skill_tokens - _tokens(cover_letter)
+            if missing_required:
+                return f"the draft does not mention required skills: {', '.join(sorted(missing_required))}"
 
     return None
 
